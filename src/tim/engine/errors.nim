@@ -7,6 +7,11 @@
 #          Made by Humans from OpenPeeps
 #          https://github.com/openpeeps/tim | https://openpeeps.dev/packages/tim
 
+type
+  TimParserError* = object of ValueError
+    file*: string
+    ln*, col*: int
+
 const
   ErrorFmt* = "$1($2:$3): $4"
 

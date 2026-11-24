@@ -112,6 +112,42 @@ p: "This will cause an error: " & $this["undefinedKey"]
         # accessing an undefined key in the JSON storage, so a KeyError is expected
         assert e.msg == "key not found: undefinedKey"
 
+    test "unclosed brace block is a parse error":
+      let samplecode = """
+ul
+  for $item in ["views", "layouts", "partials"] {
+    li: $item
+"""
+      try:
+        discard toHtml("test7b", samplecode)
+        doAssert false, "Expected a parse error for unclosed `{`, but none was raised."
+      except TimParserError as e:
+        assert "unclosed" in e.msg
+
+    test "unclosed double quote is a parse error":
+      let samplecode = """
+head
+  title: "Tim Engine is Awesome!
+body
+  p: "hi"
+"""
+      try:
+        discard toHtml("test7c", samplecode)
+        doAssert false, "Expected a parse error for unclosed `\"`, but none was raised."
+      except TimParserError as e:
+        assert "unterminated string literal" in e.msg
+
+    test "unclosed quote at EOF is a parse error":
+      try:
+        discard toHtml("test7d", "p: \"oops")
+        doAssert false, "Expected a parse error for unclosed `\"` at EOF, but none was raised."
+      except TimParserError as e:
+        assert "unterminated string literal" in e.msg
+
+    test "backslash-newline is kept as newline in strings":
+      let samplecode = "p: \"a\\\nbc\"\n"
+      assert toHtml("test7e", samplecode) == "<p>a\nbc</p>"
+
     test "html comments":
       let samplecode = """
 div.container

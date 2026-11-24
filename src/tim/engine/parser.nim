@@ -13,6 +13,8 @@ import pkg/vancode/interpreter/[errors, ast]
 import pkg/openparser/html
 
 from ./transpilers/private import minifyInlineJs, minifyRawHtml, minifyInlineCSS
+from ./errors import TimParserError
+export TimParserError
 import ./lexer
 
 type
@@ -29,10 +31,6 @@ type
       # are often reused, caching them reduces
       # redundant allocations.
     lvl: int
-
-  TimParserError* = object of ValueError
-    file*: string
-    ln*, col*: int
 
 const
   MathOperators = {tkPlus, tkMinus, tkAsterisk, tkDivide}
@@ -598,9 +596,12 @@ proc parseBlock(p: var Parser, indentPos = 0,
   # parse a block of code
   var
     closingBlock: bool
+    closedBlock: bool
+    openBrace: TokenTuple
     stmts = newSeq[Node](0)
   if p.curr is tkLC:
     closingBlock = true
+    openBrace = p.curr
     walk p # tkLC
   elif p.curr is (
       when parseFnBlock == true: tkAssign
@@ -608,11 +609,15 @@ proc parseBlock(p: var Parser, indentPos = 0,
       ): walk p
   while p.curr isnot tkEOF:
     if closingBlock and p.curr is tkRC:
-      walk p; break # tkRC
+      walk p
+      closedBlock = true
+      break # tkRC
     elif not closingBlock and p.curr.col <= indentPos: break
     let subNode = p.parseStmt()
     caseNotNil subNode:
       stmts.add(subNode)
+  if closingBlock and not closedBlock:
+    error(openBrace, "unclosed `{`, expected `}`")
   result = ast.newTree(nkBlock, stmts)
 
 prefixHandle parseForLoop:

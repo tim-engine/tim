@@ -5,6 +5,7 @@
 #          https://github.com/openpeeps/tim | https://openpeeps.dev/packages/tim
 
 import std/strutils
+from ./errors import TimParserError, ErrUntermStringLit
 
 type
   TokenKind* = enum
@@ -400,6 +401,9 @@ proc nextToken*(lex: var Lexer): TokenTuple =
       lex.advance()
     if lex.current == '\'':
       lex.advance()
+    else:
+      raise (ref TimParserError)(ln: line, col: col,
+        msg: "($1:$2): $3" % [$line, $col, ErrUntermStringLit & ", expected closing `'` on the same line"])
     result = initToken(lex, tkSqString, move lex.strbuf, line, col, pos, wsno)
   of '"':
     if lex.peek() == '"' and lex.peek(2) == '"':
@@ -415,6 +419,9 @@ proc nextToken*(lex: var Lexer): TokenTuple =
         lex.advance()
         lex.advance()
         lex.advance()
+      else:
+        raise (ref TimParserError)(ln: line, col: col,
+          msg: "($1:$2): $3" % [$line, $col, ErrUntermStringLit & ", expected closing `\"\"\"`"])
       result = initToken(lex, tkString, move lex.strbuf, line, col, pos, wsno)
     else:
       lex.advance()
@@ -436,6 +443,10 @@ proc nextToken*(lex: var Lexer): TokenTuple =
           lex.advance()
       if lex.current == '"':
         lex.advance()
+      else:
+        # `"` is single-line only; use `"""` for multi-line strings
+        raise (ref TimParserError)(ln: line, col: col,
+          msg: "($1:$2): $3" % [$line, $col, ErrUntermStringLit & ", expected closing `\"` on the same line"])
       result = initToken(lex, tkString, move lex.strbuf, line, col, pos, wsno)
   of '`':
     lex.advance()
@@ -445,6 +456,9 @@ proc nextToken*(lex: var Lexer): TokenTuple =
       lex.advance()
     if lex.current == '`':
       lex.advance()
+    else:
+      raise (ref TimParserError)(ln: line, col: col,
+        msg: "($1:$2): $3" % [$line, $col, ErrUntermStringLit & ", expected closing backtick on the same line"])
     result = initToken(lex, tkBacktick, move lex.strbuf, line, col, pos, wsno)
   of '@':
     lex.advance()
