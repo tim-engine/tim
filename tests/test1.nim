@@ -7,6 +7,7 @@ import pkg/vancode/interpreter/[ast, codegen, chunk, sym, vm, value, resolver]
 
 import ../src/tim/engine/[errors, parser]
 import ../src/tim/engine/stdlib/[libsystem]
+import ../src/tim/meta/cliutils
 
 from ../src/tim/meta/initializer import declareGlobals
 
@@ -147,6 +148,20 @@ body
     test "backslash-newline is kept as newline in strings":
       let samplecode = "p: \"a\\\nbc\"\n"
       assert toHtml("test7e", samplecode) == "<p>a\nbc</p>"
+
+    test "template echo is capturable via stdoutHook":
+      var captured: seq[string] = @[]
+      stdoutHook = proc(msg: string) = captured.add(msg)
+      try:
+        let samplecode = """
+echo "Hello, World!"
+echo 42
+p: "hi"
+"""
+        assert toHtml("test7f", samplecode) == "<p>hi</p>"
+        assert captured == @["Hello, World!", "42"]
+      finally:
+        stdoutHook = nil
 
     test "html comments":
       let samplecode = """

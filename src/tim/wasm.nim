@@ -19,6 +19,7 @@ import pkg/openparser/html as ohtml
 import ./meta/initializer
 import ./meta/cliutils
 import ./engine/parser
+import ./engine/pretty
 import ./engine/transpilers/[jsgen, pygen, rbgen, phpgen, luagen, nimgen]
 import ./engine/stdlib/[libsystem, libstrings, libarrays, libjson]
 import pkg/vancode/interpreter/[ast, codegen, chunk, sym, vm, value,
@@ -26,9 +27,13 @@ import pkg/vancode/interpreter/[ast, codegen, chunk, sym, vm, value,
 
 var wasmResult {.global.}: string
 var wasmLog {.global.}: string
+var wasmEcho {.global.}: string
 
 cliutils.logHook = proc(msg: string) =
   wasmLog.add(msg & "\n")
+
+cliutils.stdoutHook = proc(msg: string) =
+  wasmEcho.add(msg & "\n")
 
 proc copyFromHost(p: pointer, len: int): string =
   ## Copy `len` bytes from wasm linear memory into a Nim string.
@@ -58,6 +63,18 @@ proc timResultPtr*(): pointer {.exportc.} =
 proc timResultLen*(): cint {.exportc.} =
   ## Length in bytes of the last result (or error message).
   wasmResult.len.cint
+
+proc timEchoPtr*(): pointer {.exportc.} =
+  ## Pointer to the first byte of template `echo` output captured
+  ## during the last call (empty when nothing was echoed).
+  if wasmEcho.len == 0:
+    nil
+  else:
+    unsafeAddr wasmEcho[0]
+
+proc timEchoLen*(): cint {.exportc.} =
+  ## Length in bytes of the captured template `echo` output.
+  wasmEcho.len.cint
 
 proc takeError(msg: string): cint =
   if wasmLog.len > 0:
@@ -195,6 +212,7 @@ proc timRender*(viewPtr: pointer, viewLen: cint,
                 dataPtr: pointer, dataLen: cint): cint {.exportc.} =
   ## Render a view inside a layout. Empty layout renders the view alone.
   wasmLog = ""
+  wasmEcho = ""
   try:
     let html = renderSources(
       copyFromHost(viewPtr, viewLen.int),
@@ -220,6 +238,7 @@ proc timTranspile*(srcPtr: pointer, srcLen: cint,
   ## Transpile timl source to `html`, `js`, `py`, `rb`, `php`, `lua` or `nim`.
   ## `data` (JSON) feeds `$app` / `$this` for the `html` target.
   wasmLog = ""
+  wasmEcho = ""
   try:
     let output = transpileSource(
       copyFromHost(srcPtr, srcLen.int),
@@ -234,12 +253,25 @@ proc timTranspile*(srcPtr: pointer, srcLen: cint,
 proc timVersionInfo*(): cint {.exportc.} =
   ## Report the engine version through the shared result buffer.
   wasmLog = ""
+  wasmEcho = ""
   takeOk(timVersion)
+
+proc timPrettyPrint*(htmlPtr: pointer, htmlLen: cint): cint {.exportc.} =
+  ## Pretty-print minified HTML (one node per line, see engine/pretty).
+  wasmLog = ""
+  wasmEcho = ""
+  try:
+    takeOk(prettyHtml(copyFromHost(htmlPtr, htmlLen.int)))
+  except CatchableError as e:
+    takeError("Pretty error: " & e.msg)
+  except Exception as e:
+    takeError("Pretty error: " & e.msg)
 
 proc timDebugTag*(namePtr: pointer, nameLen: cint): cint {.exportc.} =
   ## Debug: normalize + resolve a tag name; result buffer gets
   ## `normalized|ord`. Useful for host-side diagnostics.
   wasmLog = ""
+  wasmEcho = ""
   try:
     let name = copyFromHost(namePtr, nameLen.int)
     let norm = nimIdentNormalize(name)

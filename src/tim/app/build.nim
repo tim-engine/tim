@@ -14,6 +14,7 @@ import pkg/vancode/manager/configurator # shim
 import pkg/openparser/yaml
 
 import ../engine/parser
+import ../engine/pretty
 import ../engine/validator
 import ../engine/html2timl
 import ../engine/stdlib/[libsystem, libstrings, libarrays, libjson, libobjects]
@@ -34,7 +35,7 @@ proc declareGlobals(compiler: codegen.CodeGen) =
   compiler.declareVar(thisStorage, skConst, compiler.module.sym"json", isMagic = true)
 
 proc srcCommand*(timlPath, extArg, outPathArg, dataArg: string,
-    bench: bool) =
+    bench, pretty: bool) =
   ## Transpiles `timl` code to a target source
   var srcPath = timlPath
   if not srcPath.isAbsolute:
@@ -123,6 +124,8 @@ proc srcCommand*(timlPath, extArg, outPathArg, dataArg: string,
       compiler.genScript(program, none(string))
       let vmInstance = newVm()
       output = $(vmInstance.interpret(script, mainChunk, globalData = globalData, localData = localData))
+      if pretty:
+        output = prettyHtml(output)
     except CodeGenError as e:
       displayError("Code generation error in template: " & srcFilePath)
       display(e.msg)
@@ -241,7 +244,8 @@ proc normalizeViewKey(key: string): string =
     k = k.replace(".", "/")
   k
 
-proc buildSingleView(timEngine: TimEngine, viewKey, layoutName, outArg: string) =
+proc buildSingleView(timEngine: TimEngine, viewKey, layoutName, outArg: string,
+    pretty: bool) =
   ## Render one view + layout pair and save it to a single `.html` file
   let viewTpl = timEngine.getView(viewKey)
   if viewTpl == nil:
@@ -249,8 +253,10 @@ proc buildSingleView(timEngine: TimEngine, viewKey, layoutName, outArg: string) 
   let layoutTpl = timEngine.getLayout(layoutName)
   if layoutTpl == nil:
     displayError("Layout template not found: " & layoutName, quitProcess = true)
-  let html = "<!DOCTYPE html>" &
+  var html = "<!DOCTYPE html>" &
     $interpret(viewTpl, layoutTpl, newJObject(), timEngine.globalData)
+  if pretty:
+    html = prettyHtml(html)
   let tsName = $toUnix(getTime()) & ".html"
   var outFile: string
   if outArg.len == 0:
@@ -268,7 +274,8 @@ proc buildSingleView(timEngine: TimEngine, viewKey, layoutName, outArg: string) 
   writeFile(outFile, html)
   displaySuccess("Statically built " & outFile.extractFilename())
 
-proc buildAllViews(timEngine: TimEngine, layoutName, outArg: string) =
+proc buildAllViews(timEngine: TimEngine, layoutName, outArg: string,
+    pretty: bool) =
   ## Render every view with the given layout, mirroring the
   ## `views/` tree as `.html` files inside the output directory
   let layoutTpl = timEngine.getLayout(layoutName)
@@ -285,8 +292,10 @@ proc buildAllViews(timEngine: TimEngine, layoutName, outArg: string) =
     let dest = outDir / rel
     discard existsOrCreateDir(dest.parentDir())
     try:
-      let html = "<!DOCTYPE html>" &
+      var html = "<!DOCTYPE html>" &
         $interpret(viewTpl, layoutTpl, newJObject(), timEngine.globalData)
+      if pretty:
+        html = prettyHtml(html)
       writeFile(dest, html)
       inc count
     except CatchableError as e:
@@ -332,7 +341,7 @@ proc precompileLazy(timEngine: TimEngine, viewKey, layoutName: string) =
     except TimEngineError as e:
       displayWarning("Skipping template " & src & ": " & e.msg)
 
-proc buildCommand*(viewArg, layoutArg, outArg: string) =
+proc buildCommand*(viewArg, layoutArg, outArg: string, pretty: bool) =
   ## Build the Tim project in the current directory to static HTML.
   ## With a `view` renders a single page (`layoutArg`, default `base`;
   ## `outArg` file or directory, default `CWD/<unixtime>.html`).
@@ -360,7 +369,7 @@ proc buildCommand*(viewArg, layoutArg, outArg: string) =
   if viewArg.len > 0:
     let viewKey = normalizeViewKey(viewArg)
     timEngine.precompileLazy(viewKey, layoutName)
-    buildSingleView(timEngine, viewKey, layoutName, outPath)
+    buildSingleView(timEngine, viewKey, layoutName, outPath, pretty)
   else:
     timEngine.precompile()
-    buildAllViews(timEngine, layoutName, outPath)
+    buildAllViews(timEngine, layoutName, outPath, pretty)

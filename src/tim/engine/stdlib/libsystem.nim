@@ -18,6 +18,7 @@ when not defined(wasm):
 import pkg/openparser/json
 import pkg/vancode/interpreter/[chunk, ast, sym, value]
 import ../../meta/cache
+import ../../meta/cliutils
 import ./inliner
 import ../test_state
 
@@ -402,58 +403,66 @@ proc loadLibrary*(script: Script): Module =
       result = initValue(%*(args[0].jsonVal.keys().toSeq()))
     )
 
+  proc emitEcho(s: string) =
+    ## Template `echo` output: embedder hook when set, else stdout.
+    if stdoutHook != nil: stdoutHook(s)
+    else: echo s
+
   script.addProc(result, "echo", @[paramDef("x", ttyString)], ttyVoid,
     proc (args: StackView, argc: int): Value =
       if likely(args[0].typeId == tyString):
-        echo args[0].stringVal[]
+        emitEcho(args[0].stringVal[])
       else:
-        echo "<nil>"
+        emitEcho("<nil>")
     )
 
   script.addProc(result, "echo", @[paramDef("x", ttyInt)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      echo args[0].intVal)
+      emitEcho($args[0].intVal))
 
   script.addProc(result, "echo", @[paramDef("x", ttyFloat)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      echo args[0].floatVal)
+      emitEcho($args[0].floatVal))
 
   script.addProc(result, "echo", @[paramDef("x", ttyBool)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      echo args[0].boolVal)
+      emitEcho($args[0].boolVal))
 
   script.addProc(result, "echo", @[paramDef("x", ttyJson)], ttyVoid,
     proc (args: StackView, argc: int): Value =
       case args[0].jsonVal.kind
       of JInt, JFloat, JBool:
-        echo $(args[0].jsonVal)
+        emitEcho($(args[0].jsonVal))
       of JString:
-        echo args[0].jsonVal.getStr()
+        emitEcho(args[0].jsonVal.getStr())
       else:
-        echo toJson(args[0].jsonVal)
+        emitEcho(toJson(args[0].jsonVal))
     )
 
   script.addProc(result, "echo", @[paramDef("x", ttyNil)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      echo "nil"
+      emitEcho("nil")
   )
 
   script.addProc(result, "echo", @[paramDef("x", ttyObject)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      echo convertObjectToJson(args[0])
+      emitEcho(convertObjectToJson(args[0]))
     )
 
   script.addProc(result, "echo", @[paramDef("x", ttyArray)], ttyVoid,
     proc (args: StackView, argc: int): Value =
-      debugEcho args[0]
+      if stdoutHook != nil:
+        stdoutHook(repr(args[0]))
+      else:
+        debugEcho args[0]
     )
 
   script.addProc(result, "echo", @[paramDef("x", ttyPointer)], ttyVoid,
     proc (args: StackView, argc: int): Value =
       if args[0].objectVal == nil or args[0].objectVal.foreign.data == nil:
-        echo "pointer(nil)"
+        emitEcho("pointer(nil)")
       else:
-        echo "pointer(", $(cast[int64](args[0].objectVal.foreign.data)), ")"
+        emitEcho("pointer(" & $(cast[int64](args[0].objectVal.foreign.data)) & ")")
     )
 
   let genT = ast.newIdent("T")

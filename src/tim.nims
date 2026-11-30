@@ -27,6 +27,8 @@ when defined(wasm):
     " -Wl,--export=timResultPtr -Wl,--export=timResultLen" &
     " -Wl,--export=timRender -Wl,--export=timRenderView" &
     " -Wl,--export=timTranspile -Wl,--export=timVersionInfo" &
+    " -Wl,--export=timPrettyPrint" &
+    " -Wl,--export=timEchoPtr -Wl,--export=timEchoLen" &
     " -Wl,--export=timDebugTag")
   switch("define", "openparserNoMmap")
   --threads:off

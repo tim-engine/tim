@@ -125,6 +125,7 @@ elif isMainModule:
     echo label("Source to Source:")
     echo "  src <timl>            " & grey("transpile timl to a target source (default html)")
     echo "    --ext:<fmt>         " & grey("target source: html, js, py, rb, php, lua, nim (default: html)")
+    echo "    --pretty            " & grey("pretty-print HTML output (html target only)")
     echo "    -o:<file>           " & grey("save output to file (default: stdout)")
     echo "    --data:<json>       " & grey("pass data to global/local scope")
     echo "    --nocache           " & grey("tell Tim to import modules and rebuild cache")
@@ -154,6 +155,7 @@ elif isMainModule:
     echo "    --sync              " & grey("enable browser live-reload")
     echo "  build <view>          " & grey("build the project to static HTML")
     echo "    --layout:<name>     " & grey("layout to wrap the view (default: base)")
+    echo "    --pretty            " & grey("pretty-print HTML output")
     echo "    --out:<file|dir>    " & grey("output file or directory")
     echo ""
     echo label("options:")
@@ -179,11 +181,11 @@ elif isMainModule:
     var tagsArg = ""
     var webArg = ""
     var messageArg = ""
-    var bench, syncFlag: bool
+    var bench, syncFlag, prettyFlag: bool
     var dryRun, direct, resetToken, yes: bool
     var p = initOptParser(commandLineParams(),
       shortNoVal = {'h', 'v'},
-      longNoVal = @["help", "version", "nocache", "bench", "sync",
+      longNoVal = @["help", "version", "nocache", "bench", "sync", "pretty",
         "dry-run", "direct", "reset-token", "yes"],
       mode = LaxMode)
     for kind, key, val in p.getopt():
@@ -218,6 +220,8 @@ elif isMainModule:
           bench = toFlag(val)
         of "sync":
           syncFlag = toFlag(val)
+        of "pretty":
+          prettyFlag = toFlag(val)
         of "dry-run":
           dryRun = toFlag(val)
         of "direct":
@@ -277,7 +281,7 @@ elif isMainModule:
       if extArg.len == 0:
         echo errPrefix() & " --ext requires a value"
         return 1
-      srcCommand(args[0], extArg, outArg, dataArg, bench)
+      srcCommand(args[0], extArg, outArg, dataArg, bench, prettyFlag)
     of "ast":
       if not need(1, "a timl file"): return 1
       if not rejectExtra(1): return 1
@@ -311,7 +315,7 @@ elif isMainModule:
     of "build":
       if not rejectExtra(1): return 1
       buildCommand(if args.len > 0: args[0] else: "",
-        layoutArg, outArg)
+        layoutArg, outArg, prettyFlag)
     else:
       echo errPrefix() & " unknown command: " & cmd
       printTimHelp()

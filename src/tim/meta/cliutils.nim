@@ -105,6 +105,11 @@ var logHook*: proc(msg: string) = nil
   ## trailing newline). Used by the wasm playground to surface compile
   ## diagnostics that would otherwise go to stdout. Nil by default.
 
+var stdoutHook*: proc(msg: string) = nil
+  ## Optional embedder hook receiving template `echo` output (without the
+  ## trailing newline). Used by the wasm playground to show program output
+  ## in the logs panel. Nil by default, which writes to stdout.
+
 proc emitLine(s: string) =
   if logHook != nil:
     logHook(s)
