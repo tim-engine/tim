@@ -103,8 +103,22 @@ proc onClose(server: WebSocketServer, client: Socket) =
       if idx == -1: break
       server.connections.delete(idx)
 
+var
+  sharedServers = initTable[int, WebSocketServer]()
+  sharedServersLock: Lock
+
+initLock(sharedServersLock)
+
 proc startWebSocket*(port: Port = Port(9000)): WebSocketServer =
-  ## Start a new WebSocket server instance on the given port
+  ## Start a new WebSocket server instance on the given port.
+  ## Shared per port: repeated calls with the same port return the existing
+  ## server instead of binding twice. Binding twice with `OptReusePort`
+  ## splits browsers across two accept queues, so a change watched by one
+  ## engine would only reload the browsers that happened to land on its
+  ## server (e.g. hosts running both a backend and a theme engine).
+  withLock sharedServersLock:
+    if sharedServers.hasKey(port.int):
+      return sharedServers[port.int]
   let server = WebSocketServer(port: port, connections: @[])
   initLock(server.lock)
   proc run(args: tuple[server: WebSocketServer]) {.thread.} =
@@ -164,4 +178,6 @@ proc startWebSocket*(port: Port = Port(9000)): WebSocketServer =
                 clientSockets[event.fd] = info
   let args = (server: server)
   createThread(server.thread, run, args)
+  withLock sharedServersLock:
+    sharedServers[port.int] = server
   return server

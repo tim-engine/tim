@@ -1270,9 +1270,9 @@ when not defined(wasm):
           themeWatchPaths.add(fallbackTheme.path / "partials")
         browserSyncThemeWatcher = newWatchout(themeWatchPaths, some("*.timl"))
 
-        # Note: the theme watcher owns the browser-sync port (9000) because in
-        # theme mode the non-theme watcher never starts, and layouts listen on
-        # port 9000 for reload notifications.
+        # Note: the websocket server is shared per port (see `startWebSocket`),
+        # so hosts running both a backend and a theme engine still notify
+        # every connected browser from either watcher.
         let ws2 = startWebSocket(port = Port(9000))
         sleep(100) # wait for the websocket server
 
