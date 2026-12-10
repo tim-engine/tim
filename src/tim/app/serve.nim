@@ -157,7 +157,9 @@ proc serveTemplate(req: var Request, viewName: string) =
 
 proc onRequest(req: var Request) {.gcsafe.} =
   {.gcsafe.}:
-    let path = req.path
+    var path = req.path
+    if path.len > 1 and path.endsWith("/"):
+      path = path.strip(chars = {'/'}, trailing = true)
     var viewName = webapp.configInstance.server.routes.getOrDefault(path)
     if viewName.len == 0 and path != "/":
       viewName = webapp.configInstance.server.routes.getOrDefault(path.strip(chars={'/'}, leading=true))
@@ -278,6 +280,15 @@ proc serveCommand*(configPathArg: string, sync: bool) =
     )
 
   timEngine.precompile()
+
+  # Validate routes at startup: a route pointing at a missing view would
+  # otherwise 404 silently on every request. Warn once so misconfigured
+  # `tim.config.yml` files are caught immediately.
+  for routePath, viewName in config.server.routes:
+    if timEngine.getView(viewName.replace(".", "/")) == nil:
+      displayWarning("Route \"" & routePath & "\" maps to missing view \"" &
+        viewName & "\" (expected " &
+        timEngine.config.compilation.viewsPath / viewName & ".timl)")
 
   # Start WebSocket first so watcher callbacks can safely notify.
   # Previously watcher.start() ran before wsServer was assigned,
