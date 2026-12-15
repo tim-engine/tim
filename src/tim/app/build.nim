@@ -10,7 +10,6 @@ import ../meta/cliutils
 
 import pkg/vancode/interpreter/[ast, codegen, chunk, sym, vm, value, resolver, manager, policy]
 import pkg/vancode/interpreter/cache/fbe as fbeCache
-import pkg/vancode/manager/configurator # shim
 import pkg/openparser/yaml
 
 import ../engine/parser

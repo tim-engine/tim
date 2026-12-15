@@ -8,7 +8,6 @@ import pkg/openparser/json
 import pkg/vancode/interpreter/[ast, codegen, chunk, sym,
                         vm, value, resolver, manager, policy]
 
-import pkg/vancode/manager/configurator # shim for ConfigType/CompilationSettings
 import ./cliutils
 
 when not defined(wasm):

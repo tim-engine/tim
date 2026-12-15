@@ -5,7 +5,7 @@
 #          https://github.com/openpeeps/tim
 import std/tables
 import pkg/[openparser/yaml, semver]
-import pkg/vancode/manager/configurator
+import pkg/vancode/interpreter/policy
 
 when not defined(wasm):
   from std/net import Port, `$`
@@ -35,11 +35,29 @@ when not defined(wasm):
       delay*: uint # ms todo use jsony hooks + std/times
 
 type
-  # ConfigType* = enum
-  #   ## The type of configuration being defined, which determines
-  #   ## the structure of the TimConfig
-  #   typeProject = "project"
-  #   typePackage = "package"
+  ConfigType* = enum
+    ## The type of configuration being defined, which determines
+    ## the structure of the TimConfig (vendored from vancode's
+    ## deprecated manager shim, which is being removed)
+    typeProject = "project"
+    typePackage = "package"
+
+  CompilationSettings* = object
+    ## Opt-in build settings bundle for a Tim project
+    source*, output*: string
+    layoutsPath*, viewsPath*, partialsPath*: string
+    basePath*: string
+    policy*: CompilationPolicy
+    release*: bool
+
+  PackageConfig* = ref object
+    ## Project/package descriptor (vendored from vancode's
+    ## deprecated manager shim, which is being removed)
+    name*, version*, description*, license*: string
+    requires*: seq[string]
+    case `type`*: ConfigType
+    of typeProject: compilation*: CompilationSettings
+    else: discard
 
   SourceType* = enum
     sourceFilesystem, sourceEmbedded
@@ -114,7 +132,7 @@ proc getBasePath*(config: TimConfig): string =
   ## Get the base path for template loading based on the configuration
   return config.compilation.basePath
 
-# FBE versioning — Tim supplies version to vancode/manager/fbe_ast via pkginfo
+# FBE versioning — Tim supplies its cache version via pkginfo
 func semverToFbeVersion*(v: Version): uint32 =
   result = uint32(((v.major and 0xFF) shl 16) or ((v.minor and 0xFF) shl 8) or (v.patch and 0xFF))
 

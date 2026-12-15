@@ -4,7 +4,6 @@
 # import ../src/tim/engine/transformers
 
 # import pkg/vancode/interpreter/[ast, chunk, sym]
-# import pkg/vancode/manager/packager
 
 # import ../src/tim/engine/parser
 # import ../src/tim/engine/stdlib/libsystem
