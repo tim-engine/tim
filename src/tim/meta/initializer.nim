@@ -34,7 +34,7 @@ import ../engine/stdlib/[libsystem,
               libstrings, libarrays, libjson, libobjects, inliner]
 
 export TypeKind, StackView, Value, CodeGenError
-export configurator, paramDef
+export paramDef
 
 # a rudimentary way to add new statement-like node kinds
 # planning to replace this with a more robust extensible system in the future

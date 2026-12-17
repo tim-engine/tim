@@ -855,7 +855,6 @@ block extendvancodeAstAndCodeGen:
         procGen.parserCallback = gen.parserCallback
         procGen.resolver = gen.resolver
         procGen.manager = gen.manager
-        procGen.pkgr = gen.pkgr
         procGen.stdlibs = gen.stdlibs
         # procGen.scopes = gen.scopes
 
